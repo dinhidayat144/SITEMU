@@ -6,17 +6,11 @@ import java.util.List;
 
 // Dibantu ChatGPT: simpan dan baca objek Checkpoint 1 melalui JDBC.
 public class BarangTemuanDAOMySQL implements BarangTemuanDAO {
-    private Connection buka() throws SQLException {
-        String url = System.getenv().getOrDefault("SITEMU_DB_URL",
-                "jdbc:mysql://localhost:3306/sitemu?serverTimezone=Asia/Jakarta");
-        String user = System.getenv().getOrDefault("SITEMU_DB_USER", "root");
-        String password = System.getenv().getOrDefault("SITEMU_DB_PASSWORD", "");
-        return DriverManager.getConnection(url, user, password);
-    }
-
     private SitemuException gagal(SQLException e) {
         String pesan = switch (e.getErrorCode()) {
             case 1062 -> "Kode barang sudah terdaftar.";
+            // Dibantu ChatGPT: riwayat klaim tidak boleh hilang ketika barang dihapus.
+            case 1451 -> "Barang sudah memiliki klaim sehingga tidak dapat dihapus.";
             case 1452 -> "Kode rak tidak terdaftar di lokasi_simpan.";
             default -> "Kesalahan database: " + e.getMessage();
         };
@@ -28,7 +22,7 @@ public class BarangTemuanDAOMySQL implements BarangTemuanDAO {
     @Override
     public void tambah(BarangTemuan b) throws SitemuException {
         String sql = "insert into barang_temuan (kode,nama,tipe,kategori,lokasi_penemuan,tanggal_terima,kode_rak,status) values (?,?,?,?,?,?,?,?)";
-        try (Connection c = buka(); PreparedStatement p = c.prepareStatement(sql)) {
+        try (Connection c = KoneksiSitemu.buka(); PreparedStatement p = c.prepareStatement(sql)) {
             p.setString(1, b.getKode());
             p.setString(2, b.getNama());
             p.setString(3, b instanceof BarangIdentitas ? "IDENTITAS" : "UMUM");
@@ -45,7 +39,7 @@ public class BarangTemuanDAOMySQL implements BarangTemuanDAO {
     public List<BarangTemuan> daftar() throws SitemuException {
         String sql = "select b.*, r.label_rak from barang_temuan b join lokasi_simpan r on r.kode_rak=b.kode_rak order by b.kode";
         List<BarangTemuan> daftar = new ArrayList<>();
-        try (Connection c = buka(); PreparedStatement p = c.prepareStatement(sql);
+        try (Connection c = KoneksiSitemu.buka(); PreparedStatement p = c.prepareStatement(sql);
                 ResultSet r = p.executeQuery()) {
             while (r.next()) {
                 String kode = r.getString("kode");
@@ -66,7 +60,7 @@ public class BarangTemuanDAOMySQL implements BarangTemuanDAO {
     @Override
     public boolean ubahNama(String kode, String namaBaru) throws SitemuException {
         String sql = "update barang_temuan set nama=? where kode=?";
-        try (Connection c = buka(); PreparedStatement p = c.prepareStatement(sql)) {
+        try (Connection c = KoneksiSitemu.buka(); PreparedStatement p = c.prepareStatement(sql)) {
             p.setString(1, namaBaru);
             p.setString(2, kode);
             if (p.executeUpdate() > 0) return true;
@@ -80,7 +74,7 @@ public class BarangTemuanDAOMySQL implements BarangTemuanDAO {
 
     @Override
     public boolean hapus(String kode) throws SitemuException {
-        try (Connection c = buka(); PreparedStatement p = c.prepareStatement("delete from barang_temuan where kode=?")) {
+        try (Connection c = KoneksiSitemu.buka(); PreparedStatement p = c.prepareStatement("delete from barang_temuan where kode=?")) {
             p.setString(1, kode);
             return p.executeUpdate() == 1;
         } catch (SQLException e) { throw gagal(e); }

@@ -3,35 +3,39 @@ package sitemu;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import static sitemu.ValidasiTeks.wajib;
 
 // Dibantu ChatGPT: periksa isian petugas sebelum DAO mengakses database.
 public class KontrolDataBarang {
+    // Dibantu ChatGPT: namai batas isian sesuai kolom barang di database.
+    private static final int MAKS_KODE_BARANG = 20;
+    private static final int MAKS_NAMA_BARANG = 100;
+    private static final int MAKS_LOKASI_PENEMUAN = 120;
+    private static final int MAKS_KODE_RAK = 12;
+    private static final int MAKS_TIPE = 12;
+    private static final int MAKS_KATEGORI = 60;
+
     private final BarangTemuanDAO dao;
 
     public KontrolDataBarang(BarangTemuanDAO dao) { this.dao = dao; }
 
-    private String teks(String nilai, String label, int maks) throws SitemuException {
-        if (nilai == null || nilai.isBlank()) throw new SitemuException(label + " wajib diisi.");
-        String bersih = nilai.trim();
-        if (bersih.length() > maks) throw new SitemuException(label + " maksimal " + maks + " karakter.");
-        return bersih;
-    }
-
     private String kode(String nilai) throws SitemuException {
-        return teks(nilai, "Kode barang", 20).toUpperCase(Locale.ROOT);
+        return wajib(nilai, "Kode barang", MAKS_KODE_BARANG).toUpperCase(Locale.ROOT);
     }
 
     public void tambah(String tipe, String id, String nama, String kategori,
                        String lokasi, String kodeRak) throws SitemuException {
-        String k = kode(id);
-        String n = teks(nama, "Nama", 100);
-        String l = teks(lokasi, "Lokasi penemuan", 120);
-        String r = teks(kodeRak, "Kode rak", 12).toUpperCase(Locale.ROOT);
-        LokasiSimpan rak = new LokasiSimpan(r, "Rak " + r);
-        LocalDate hariIni = LocalDate.now();
-        BarangTemuan barang = switch (teks(tipe, "Tipe", 12).toLowerCase(Locale.ROOT)) {
-            case "umum" -> new BarangUmum(k, n, teks(kategori, "Kategori", 60), l, hariIni, rak);
-            case "identitas" -> new BarangIdentitas(k, n, l, hariIni, rak);
+        // Dibantu ChatGPT: bedakan nama masukan dari nilai yang sudah diperiksa.
+        String kodeBarang = kode(id);
+        String namaBarang = wajib(nama, "Nama", MAKS_NAMA_BARANG);
+        String lokasiPenemuan = wajib(lokasi, "Lokasi penemuan", MAKS_LOKASI_PENEMUAN);
+        String rakTervalidasi = wajib(kodeRak, "Kode rak", MAKS_KODE_RAK).toUpperCase(Locale.ROOT);
+        LokasiSimpan rak = new LokasiSimpan(rakTervalidasi, "Rak " + rakTervalidasi);
+        LocalDate tanggalTerima = LocalDate.now();
+        BarangTemuan barang = switch (wajib(tipe, "Tipe", MAKS_TIPE).toLowerCase(Locale.ROOT)) {
+            case "umum" -> new BarangUmum(kodeBarang, namaBarang,
+                    wajib(kategori, "Kategori", MAKS_KATEGORI), lokasiPenemuan, tanggalTerima, rak);
+            case "identitas" -> new BarangIdentitas(kodeBarang, namaBarang, lokasiPenemuan, tanggalTerima, rak);
             default -> throw new SitemuException("Tipe harus umum atau identitas.");
         };
         dao.tambah(barang);
@@ -57,7 +61,7 @@ public class KontrolDataBarang {
     }
 
     public void ubahNama(String id, String nama) throws SitemuException {
-        if (!dao.ubahNama(kode(id), teks(nama, "Nama", 100)))
+        if (!dao.ubahNama(kode(id), wajib(nama, "Nama", MAKS_NAMA_BARANG)))
             throw new SitemuException("Kode barang tidak ditemukan.");
     }
 

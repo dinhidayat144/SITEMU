@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dibantu ChatGPT untuk menjalankan JUnit Jupiter secara terpisah dari runner lama NetBeans. -->
+<project name="SITEMU-JUnit5" default="uji-semua" basedir=".">
+    <property name="uji.dir" location="build/jobsheet12-jupiter"/>
+    <property name="uji.jar" location="${uji.dir}/junit-platform-console-standalone-1.11.4.jar"/>
+    <property name="uji.classes" location="${uji.dir}/classes"/>
+    <target name="-cek">
+        <available file="src/sitemu/KontrolDataBarang.java" property="model.ada"/>
+        <available file="test/sitemu/KontrolDataBarangTest.java" property="tes.ada"/>
+        <fail unless="model.ada" message="Letakkan uji-junit5-sitemu.xml di folder SITEMU, sejajar dengan build.xml."/>
+        <fail unless="tes.ada" message="Berkas test/sitemu/KontrolDataBarangTest.java tidak ditemukan."/>
+        <mkdir dir="${uji.dir}"/>
+        <available file="${uji.jar}" property="uji.tersedia"/>
+    </target>
+    <target name="-unduh" depends="-cek" unless="uji.tersedia">
+        <echo>Mengunduh JUnit Platform 1.11.4 (Jupiter 5.11.4) dari Maven Central...</echo>
+        <get src="https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar"
+             dest="${uji.jar}.part" maxtime="90"/>
+        <move file="${uji.jar}.part" tofile="${uji.jar}"/>
+    </target>
+    <target name="uji-semua" description="Jalankan semua kelas berakhiran Test di folder test" depends="-unduh">
+        <property name="uji.pola" value="sitemu/*Test.java"/>
+        <property name="uji.pilihan" value="--scan-class-path"/>
+        <antcall target="-jalankan"/>
+    </target>
+    <target name="-jalankan">
+        <!-- Kompilasi ulang di folder terpisah, agar perubahan operator selalu ikut diuji. -->
+        <delete dir="${uji.classes}"/>
+        <mkdir dir="${uji.classes}"/>
+        <javac srcdir="test" includes="${uji.pola}" destdir="${uji.classes}" encoding="UTF-8"
+               classpath="${uji.jar}" release="17" debug="true" includeantruntime="false">
+            <sourcepath>
+                <pathelement location="src"/>
+                <pathelement location="test"/>
+            </sourcepath>
+        </javac>
+        <java jar="${uji.jar}" fork="true" failonerror="true">
+            <arg value="execute"/>
+            <arg value="--class-path"/>
+            <arg path="${uji.classes}"/>
+            <arg value="${uji.pilihan}"/>
+            <arg value="--include-engine=junit-jupiter"/>
+            <arg value="--details=tree"/>
+            <arg value="--disable-ansi-colors"/>
+            <arg value="--fail-if-no-tests"/>
+            <arg value="--reports-dir"/>
+            <arg path="${uji.dir}/laporan"/>
+        </java>
+    </target>
+</project>
