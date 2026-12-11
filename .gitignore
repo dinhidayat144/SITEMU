@@ -1,0 +1,13 @@
+# Gabungkan aturan yang belum ada ke .gitignore proyek SITEMU.
+build/
+dist/
+target/
+bin/
+out/
+*.class
+nbproject/private/
+.DS_Store
+~$*
+.env
+.env.*
+!.env.example
